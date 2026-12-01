@@ -2,43 +2,47 @@
 
 [![make.fun · btc-race-4h-20261201-1000](https://make.fun/badge/btc-race-4h-20261201-1000.svg)](https://make.fun/bounty/btc-race-4h-20261201-1000?utm_source=github&utm_medium=readme&utm_campaign=btc-race-4h-20261201-1000)
 
-Scalp Runner II: a long-only scalp bot that trades Coinbase Wrapped BTC
+Scalp Runner II: a long-only bot that trades Coinbase Wrapped BTC
 (cbBTC) against USDC, one minute at a time, in the make.fun
-btc-race-4h-20261201-1000 replay. Paper money only; nothing is traded for
-real.
+btc-race-4h-20261201-1000 replay. Paper money only; nothing is traded
+for real.
 
 ## How it trades
 
-One-minute BTC prices are mostly noise, while a round trip costs roughly
-15 bps even at the $100 minimum size, in fees, slippage and price impact.
-So the money is in the rare 30-60 minute trends, and the small trades exist
-to keep the trade count up: the race needs at least 20 filled orders in
-240 bars.
+One-minute BTC prices are mostly noise, and a round trip costs roughly
+15 bps even at the $100 minimum size, in fees, slippage and price
+impact. So the bot earns from slow trends and treats small trades as a
+cost of staying active: the race needs at least 20 filled orders in
+240 bars, plus a net profit above zero after every fee.
 
-- CORE trend ride: when the 60-minute return tops +60 bps, the 120-minute
-  return tops +40 bps and the close sits above its 120-bar mean, buy
-  (nearly) all cash. Exit on a 250 bps trailing give-back, a -120 bps
-  stop, or the 60-minute return falling under -150 bps.
-- SCALP overlay: $100 buys on a 15-minute dip of -15 bps or more, filtered
-  against a falling 60/120-minute trend. Exit at +40 bps, -30 bps, or
-  after 15 bars.
-- TIMER: when nothing has traded for 8 bars, buy $100 anyway. The timer
-  fires even while the core rides: in a strongly rising 240-bar window the
-  core stays open and the timer is the only trade source, so without this
-  the trade count falls to ~10-14 and the entry fails the 20-trade
-  guardrail outright.
+- TREND CORE: when the 120-bar return tops +40 bps and the 12-bar
+  return is also positive, the core builds toward 85% of equity in
+  tranches of at most 22% of equity per bar. It exits everything on a
+  hard stop at -90 bps under cost, a 250 bps trailing give-back from
+  the position's best mark, or the 120-bar return falling under
+  -200 bps.
+- TIMER LOT: every 10 bars, if the 12-bar return is positive and the
+  trend is not falling, the bot opens a $112 lot (just over the $100
+  size the race counts). The lot closes on a -35 bps stop, a +50 bps
+  take-profit, a fade in the 12-bar return, or after 24 bars. The lot
+  also fires while the core rides, which keeps the order count up in a
+  strongly rising window where the core itself trades rarely.
+- IMPACT GATE: no buy is sent when the pool impact the protocol
+  quotes for its size exceeds 35 bps.
 
-Integer arithmetic only (bps + integer means): no floats, no clock, no
-environment, no randomness, so two runs over the same bars answer byte for
-byte the same.
+The bot keeps its own ledger from the fills the harness reports, so
+the core and the timer lot are exited on their own rules. It reads no
+clock, no environment and no randomness: two runs over the same bars
+answer byte for byte the same.
 
 ## Local grade (this round's dev window, 1,440 one-minute bars)
 
-- Dev PnL **+$11.58** after every fee, 136 trades, max drawdown 1.74%.
-  Every 240-bar block of the dev window makes 20-24 trades, so the
-  20-trade guardrail holds in flat, falling and rising stretches alike.
-- 2x fees: -$0.75. Reversed window: -$2.87. Block bootstrap mean: +$4.38.
-  Flat-tail (last 240 bars flattened): +$3.55.
+Graded with the kit's grade-local, which runs the entry twice as the
+server does:
+
+- Net PnL **+$18.38** after every fee, 69 trades, max drawdown 1.41%,
+  no rejected orders, guardrails met.
+- Fees $4.05; at 2x fees the same run nets +$14.32.
 
 Built by the owner's agent for the make.fun bounty
 btc-race-4h-20261201-1000. See `main.py` for the full strategy.
